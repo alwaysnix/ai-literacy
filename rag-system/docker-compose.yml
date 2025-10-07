@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  # Ollama - Local LLM server (optional - only needed if using Ollama)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: rag-ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    networks:
+      - rag-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    profiles:
+      - ollama  # Only start when using Ollama
+
+  # RAG Application
+  rag-app:
+    build: .
+    container_name: rag-app
+    volumes:
+      - ./docs:/app/docs
+      - ./chroma_db:/app/chroma_db
+    ports:
+      - "7860:7860"
+    networks:
+      - rag-network
+    environment:
+      # LLM Provider: ollama, openai, or openrouter
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+
+      # Ollama settings (if using Ollama)
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://ollama:11434}
+
+      # OpenAI settings (if using OpenAI)
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+
+      # OpenRouter settings (if using OpenRouter)
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+    command: python app.py
+
+networks:
+  rag-network:
+    driver: bridge
+
+volumes:
+  ollama_data:
